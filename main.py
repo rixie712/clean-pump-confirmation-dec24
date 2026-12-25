@@ -62,14 +62,20 @@ def on_batch(state, batch):
         worth = _worth_x100(state, mint, holding)
         if worth is None:
             continue
-        if worth >= TAKE_PROFIT_X100 or worth <= STOP_LOSS_X100:
+        # Calm also means leaving: a curve still ungraduated after
+        # three entry windows is not maturing, it is stuck.
+        stale = state.slot - first_seen.get(mint, state.slot) > MAX_AGE_SLOTS * 3
+        if worth >= TAKE_PROFIT_X100 or worth <= STOP_LOSS_X100 or stale:
             orders.append({"side": "sell", "mint": mint,
                            "token_amount": holding.token_amount,
                            "max_slippage_bps": SLIPPAGE_BPS})
             exiting.add(mint)
 
+    # Pace entries: at most one new buy per batch, so a single
+    # hot slot cannot fill the book with correlated coins.
+    bought_this_batch = False
     for mint, born in list(first_seen.items()):
-        if len(orders) >= caps["max_orders_per_batch"] or room <= 0:
+        if bought_this_batch or len(orders) >= caps["max_orders_per_batch"] or room <= 0:
             break
         if mint in settled or mint in state.positions:
             continue
@@ -92,6 +98,7 @@ def on_batch(state, batch):
                        "quote_lamports": amount,
                        "max_slippage_bps": SLIPPAGE_BPS})
         settled.add(mint)
+        bought_this_batch = True
         cash -= amount + fee
         room -= 1
     return orders
