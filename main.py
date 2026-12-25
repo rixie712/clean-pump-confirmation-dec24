@@ -18,12 +18,16 @@ import makefun_bot  # noqa: E402
 SOL = makefun_bot.LAMPORTS_PER_SOL
 STAKE = SOL * 6 // 100         # 0.06 SOL, fewer and bigger
 MIN_CAP = SOL // 100
-MIN_TRADES = 30                # a real crowd, not a launch party
+MIN_TRADES = 30                # a real crowd; not a launch party
 MIN_REAL_QUOTE = SOL           # a full SOL of real reserves
 MAX_AGE_SLOTS = 9000
 TAKE_PROFIT_X100 = 160
 STOP_LOSS_X100 = 55
 SLIPPAGE_BPS = 2500
+
+# Sanity: exits must bracket entry, stake stays small.
+assert STOP_LOSS_X100 < 100 < TAKE_PROFIT_X100
+assert STAKE * 10 < SOL
 
 first_seen = {}
 settled = set()
